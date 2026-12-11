@@ -4,19 +4,28 @@
 
 ## Preparar el servidor
 
-Entré por SSH en la instancia EC2 con Ubuntu y aproveché el servidor LAMP que ya había instalado en la práctica 1.1. Dejé habilitado el puerto 80 en el grupo de seguridad para comprobar la web desde el navegador.
+Hice las pruebas en mi EC2 con Ubuntu y reutilicé LAMP de la práctica 1.1. Para reproducir el enunciado en OpenStack, creo una instancia Ubuntu, le asocio una IP flotante y habilito TCP 22, 80 y 443 en su grupo de seguridad. Puedo permitir ICMP para comprobar la conexión con `ping`.
+
+Si necesito crear un par de claves, ejecuto esto en PowerShell e importo `practica12_ed25519.pub` en OpenStack antes de lanzar la instancia con esa clave.
 
 ```powershell
+ssh-keygen -t ed25519 -f .\practica12_ed25519
+```
+
+Me conecto usando la clave y la IP asociadas a la instancia. En mi EC2 reutilicé el alias `Pactica1`.
+
+```powershell
+# OpenStack
+ssh -i .\practica12_ed25519 ubuntu@IP_FLOTANTE
+# EC2 con el alias configurado
 ssh Pactica1
 ```
 
-Ya en Ubuntu, descargué el repositorio y entré en la carpeta de la práctica.
+Ya en Ubuntu, descargo el repositorio.
 
 ```bash
 git clone https://github.com/Nasvil-exp/Practica1.2-Despliegue.git ~/Practica1.2-Despliegue
 cd ~/Practica1.2-Despliegue
-systemctl is-active apache2 mysql
-php -v
 ```
 
 Si parto de un Ubuntu sin LAMP, preparo el servidor con el script de este repositorio y vuelvo a la raíz del proyecto.
@@ -26,6 +35,13 @@ cd scripts
 chmod +x install_lamp.sh
 sudo ./install_lamp.sh
 cd ..
+```
+
+Comprobé los servicios y la versión de PHP antes de desplegar.
+
+```bash
+systemctl is-active apache2 mysql
+php -v
 ```
 
 ## Desplegar la aplicación con MySQL
@@ -76,7 +92,7 @@ bash -n scripts/deploy.sh
 curl -I http://localhost/
 ```
 
-Con `HTTP 200`, abrí `http://IP_PUBLICA_EC2/` y probé a listar, añadir, editar y borrar un usuario. Si falla la aplicación, reviso el error de Apache.
+Con `HTTP 200`, abrí `http://IP_FLOTANTE/` en OpenStack o `http://IP_PUBLICA_EC2/` en EC2 y probé a listar, añadir, editar y borrar un usuario. Si falla la aplicación, reviso el error de Apache.
 
 ```bash
 sudo tail -n 30 /var/log/apache2/error.log
@@ -86,7 +102,7 @@ sudo tail -n 30 /var/log/apache2/error.log
 
 ## Subir la documentación
 
-Desde la carpeta del repositorio revisé los cambios, añadí el README y las capturas y los subí a GitHub.
+Desde la carpeta del repositorio revisé y subí el README y las capturas. En GitHub, añado al profesor desde **Settings → Collaborators** para la entrega.
 
 ```bash
 git status --short
@@ -95,3 +111,5 @@ git diff --cached --name-only
 git commit -m "Documentar los comandos de la práctica"
 git push origin main
 ```
+
+[Enunciado de la práctica 1.2](https://josejuansanchez.org/daw/practica-01-02/index.html)
