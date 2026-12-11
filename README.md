@@ -1,97 +1,97 @@
 # Práctica 1.2 - Despliegue de una aplicación web LAMP
 
-**Alumno:** Alejandro Gallego Sánchez  
-**Curso:** 2.º DAW
+**Alejandro Gallego Sánchez · 2.º DAW**
 
-## 1. Introducción
+## Preparar el servidor
 
-En esta práctica he realizado el despliegue de una aplicación web conectada a una base de datos MySQL en una instancia de Ubuntu Server de AWS Academy.
+Entré por SSH en la instancia EC2 con Ubuntu y aproveché el servidor LAMP que ya había instalado en la práctica 1.1. Dejé habilitado el puerto 80 en el grupo de seguridad para comprobar la web desde el navegador.
 
-Para realizarla, he aprovechado el servidor LAMP que instalé y configuré anteriormente en la práctica 1.1. También he creado un script de Bash para automatizar parte del proceso de despliegue.
+```powershell
+ssh Pactica1
+```
 
-## 2. Descarga de la aplicación web
+Ya en Ubuntu, descargué el repositorio y entré en la carpeta de la práctica.
 
-Para comenzar, he utilizado la aplicación web proporcionada por el profesor en el siguiente repositorio:
+```bash
+git clone https://github.com/Nasvil-exp/Practica1.2-Despliegue.git ~/Practica1.2-Despliegue
+cd ~/Practica1.2-Despliegue
+systemctl is-active apache2 mysql
+php -v
+```
 
-https://github.com/josejuansanchez/iaw-practica-lamp
+Si parto de un Ubuntu sin LAMP, preparo el servidor con el script de este repositorio y vuelvo a la raíz del proyecto.
 
-He clonado el repositorio y he copiado los archivos de la aplicación al directorio `/var/www/html/`, que es el directorio desde el que Apache sirve las páginas web.
+```bash
+cd scripts
+chmod +x install_lamp.sh
+sudo ./install_lamp.sh
+cd ..
+```
 
-## 3. Configuración de la base de datos
+## Desplegar la aplicación con MySQL
 
-He creado una base de datos en MySQL llamada `lamp_db` y una tabla llamada `users`, en la que se almacena la información de los usuarios.
+Partí de un servidor con Apache, PHP y MySQL activos. Descargué el código original, creé la base de datos `lamp_db` e importé la tabla `users`. En estos comandos uso el usuario local `lamp_app`. Cambia `CAMBIA_ESTA_CLAVE` por tu contraseña.
 
-La tabla contiene los siguientes campos:
+```bash
+git clone https://github.com/josejuansanchez/iaw-practica-lamp.git /tmp/iaw-practica-lamp
+sudo mysql
+```
 
-- `id`: identificador del usuario.
-- `name`: nombre del usuario.
-- `age`: edad del usuario.
-- `email`: correo electrónico del usuario.
+```sql
+CREATE DATABASE IF NOT EXISTS lamp_db CHARACTER SET utf8mb4;
+CREATE USER IF NOT EXISTS 'lamp_app'@'localhost' IDENTIFIED BY 'CAMBIA_ESTA_CLAVE';
+GRANT SELECT, INSERT, UPDATE, DELETE ON lamp_db.* TO 'lamp_app'@'localhost';
+EXIT;
+```
 
-Una vez creada la base de datos, he configurado el archivo `config.php` con los datos necesarios para establecer la conexión entre la aplicación web y MySQL.
+En una base de datos recién creada, importé el SQL y comprobé la tabla.
 
-## 4. Automatización del despliegue
+```bash
+sudo mysql lamp_db < /tmp/iaw-practica-lamp/db/database.sql
+sudo mysql lamp_db -e 'DESCRIBE users;'
+```
 
-Para facilitar el despliegue de la aplicación, he creado un script de Bash llamado `deploy.sh`, que se encuentra dentro del directorio `scripts`.
+En mi primera instalación hice la copia a mano en un directorio web limpio. Este bloque es la alternativa al script de copia de más abajo. Después seguí con `config.php`.
 
-Con este script he automatizado las siguientes tareas:
+```bash
+sudo cp -r /tmp/iaw-practica-lamp/src/. /var/www/html/
+sudo chown -R www-data:www-data /var/www/html/
+sudo apache2ctl configtest
+sudo systemctl restart apache2
+```
 
-1. Descargar el repositorio de la aplicación si todavía no está descargado.
-2. Comprobar que existe el directorio `src`.
-3. Copiar los archivos de la aplicación a `/var/www/html/`.
-4. Conservar el archivo `config.php` para no perder la configuración de la base de datos.
-5. Configurar los permisos de los archivos.
-6. Comprobar que la configuración de Apache es correcta.
-7. Reiniciar el servicio de Apache.
+Preparé `config.php` antes de ejecutar el despliegue. Puse `localhost` en `DB_HOST`, `lamp_db` en `DB_NAME`, `lamp_app` en `DB_USER` y la misma contraseña de MySQL en `DB_PASSWORD`. Mantuve la línea de conexión de PHP.
 
-Antes de ejecutar el script, he comprobado que no tuviera errores de sintaxis mediante el siguiente comando:
+```bash
+sudo cp -n /tmp/iaw-practica-lamp/src/config.php /var/www/html/config.php
+sudo nano /var/www/html/config.php
+```
 
-`bash -n scripts/deploy.sh`
+Desde la carpeta de la práctica comprobé la sintaxis y ejecuté el script para automatizar la copia. [`deploy.sh`](scripts/deploy.sh) copia la aplicación, conserva `config.php`, asigna los archivos a `www-data` y comprueba y reinicia Apache.
 
-## 5. Comprobación del despliegue
+```bash
+chmod +x scripts/deploy.sh
+bash -n scripts/deploy.sh
+./scripts/deploy.sh
+curl -I http://localhost/
+```
 
-Después de ejecutar el script, he realizado una petición HTTP desde la terminal para comprobar que el servidor respondía correctamente.
+Con `HTTP 200`, abrí `http://IP_PUBLICA_EC2/` y probé a listar, añadir, editar y borrar un usuario. Si falla la aplicación, reviso el error de Apache.
 
-Para ello, he utilizado el siguiente comando:
+```bash
+sudo tail -n 30 /var/log/apache2/error.log
+```
 
-`curl -I http://localhost/`
+[Respuesta HTTP](capturas/Captura7.png) · [Aplicación funcionando](capturas/CapturaWeb.png)
 
-He obtenido una respuesta `HTTP/1.1 200 OK`, lo que me ha permitido comprobar que Apache respondía correctamente.
+## Subir la documentación
 
-![Comprobación del despliegue](capturas/Captura7.png)
+Desde la carpeta del repositorio revisé los cambios, añadí el README y las capturas y los subí a GitHub.
 
-## 6. Comprobación de la aplicación web
-
-Una vez terminado el despliegue, he accedido a la aplicación desde el navegador para comprobar su funcionamiento y su conexión con la base de datos.
-
-La aplicación permite realizar las operaciones básicas de un CRUD:
-
-- Consultar usuarios.
-- Añadir nuevos usuarios.
-- Editar usuarios existentes.
-- Eliminar usuarios.
-
-En la siguiente captura muestro la aplicación web funcionando correctamente.
-
-![Aplicación web funcionando](capturas/CapturaWeb.png)
-
-## 7. Archivos del repositorio
-
-He organizado los archivos de la práctica de la siguiente manera:
-
-- `scripts/install_lamp.sh`: script que utilicé para instalar el servidor LAMP.
-- `scripts/deploy.sh`: script que he creado para automatizar el despliegue.
-- `scripts/.env.example`: archivo de ejemplo de las variables de configuración.
-- `conf/000-default.conf`: archivo de configuración de Apache.
-- `php/index.php`: archivo PHP utilizado para comprobar el funcionamiento del servidor.
-- `capturas/`: directorio donde he guardado las capturas de la práctica.
-- `.gitignore`: archivo que he utilizado para evitar subir información privada al repositorio.
-- `README.md`: documentación del trabajo realizado.
-
-## 8. Conclusión
-
-Con esta práctica he aprendido a desplegar una aplicación web en un servidor LAMP y a conectarla con una base de datos MySQL.
-
-También he aprendido a automatizar parte del despliegue mediante scripts de Bash, configurar los permisos de los archivos y comprobar el funcionamiento del servidor desde la terminal y el navegador.
-
-Por último, he utilizado Git y GitHub para guardar, organizar y documentar el trabajo realizado.
+```bash
+git status --short
+git add README.md capturas/
+git diff --cached --name-only
+git commit -m "Documentar los comandos de la práctica"
+git push origin main
+```
